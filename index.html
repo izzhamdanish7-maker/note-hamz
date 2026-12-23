@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NotaKu Pro 3D — Duo Robot</title>
+    <meta name="theme-color" content="#020617">
+    <link rel="manifest" href="./manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js untuk Duo Robot 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js untuk efek bunyi halus -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-display { font-family: 'Space Grotesk', sans-serif; }
+        .aurora-bg {
+            position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+        }
+        .aurora-blob {
+            position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.35;
+            animation: floatBlob 14s ease-in-out infinite alternate;
+        }
+        @keyframes floatBlob {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(40px, -30px) scale(1.15); }
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+        }
+        .dark .glass {
+            background: rgba(15, 23, 42, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .note-card {
+            animation: cardIn 0.28s ease-out;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.45); border-radius: 999px; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300">
+    <!-- Latar Belakang Aurora -->
+    <div class="aurora-bg">
+        <div class="aurora-blob w-96 h-96 bg-indigo-500 -top-20 -left-20"></div>
+        <div class="aurora-blob w-96 h-96 bg-fuchsia-500 top-1/3 -right-24" style="animation-delay: -4s;"></div>
+        <div class="aurora-blob w-80 h-80 bg-cyan-400 -bottom-24 left-1/3" style="animation-delay: -8s;"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 glass border-b border-slate-200/60 dark:border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-white font-display font-bold text-lg">N</div>
+                <div>
+                    <h1 class="font-display font-bold text-base sm:text-lg leading-tight bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 bg-clip-text text-transparent">NotaKu Pro 3D</h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Ruang Idea Pintar · Duo Robot</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="newNoteBtn" title="Nota Baru (Alt+N)" class="flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-md shadow-indigo-500/25 active:scale-95 transition">
+                    <span>＋</span><span class="hidden sm:inline">Nota Baru</span>
+                </button>
+                <button id="soundBtn" title="Bunyi Efek" class="p-2 rounded-xl glass text-sm hover:scale-105 active:scale-95 transition">🔊</button>
+                <button id="themeBtn" title="Tukar Tema" class="p-2 rounded-xl glass text-sm hover:scale-105 active:scale-95 transition">🌙</button>
+                <button id="installBtn" class="hidden bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow transition">Pasang</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kandungan Utama -->
+    <main class="max-w-6xl mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Lajur Kiri: Duo Robot 3D + Senarai Nota -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+            <!-- Kad Duo Robot 3D -->
+            <div class="glass rounded-3xl p-4 shadow-xl relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-display text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">NotaBot &amp; SparkBot 3D · <span id="botMoodLabel">Sedia</span></span>
+                    <span id="noteCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">0 Nota</span>
+                </div>
+                <div id="robotCanvasWrap" class="w-full h-56 rounded-2xl bg-gradient-to-b from-indigo-950/60 via-slate-900/50 to-slate-950/80 border border-indigo-500/20 cursor-pointer relative overflow-hidden">
+                    <canvas id="robotCanvas" class="w-full h-full block"></canvas>
+                </div>
+                <div class="mt-3 p-3 rounded-2xl bg-slate-200/60 dark:bg-slate-900/70 border border-slate-300/40 dark:border-slate-700/50">
+                    <p id="mascotSpeech" class="font-display font-semibold text-sm leading-snug text-slate-800 dark:text-slate-100">Hai bro! Mula menaip di sebelah, tengok kami berdua keluarkan efek cahaya!</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Klik robot untuk lompat &amp; percikan turbo berganda!</p>
+                </div>
+            </div>
+
+            <!-- Carian & Senarai Nota -->
+            <div class="glass rounded-3xl p-4 shadow-xl flex flex-col gap-3 flex-1">
+                <div class="flex items-center gap-2">
+                    <input id="searchInput" type="text" placeholder="Cari nota anda..." class="w-full px-3.5 py-2.5 rounded-xl bg-white/70 dark:bg-slate-900/70 border border-slate-300/60 dark:border-slate-700/60 outline-none focus:border-indigo-500 text-sm transition">
+                    <button id="exportBtn" title="Eksport semua nota (.txt)" class="px-3 py-2.5 rounded-xl glass text-xs font-semibold hover:border-indigo-500 transition whitespace-nowrap">Eksport</button>
+                </div>
+                <div id="filterTags" class="flex flex-wrap gap-1.5">
+                    <button data-filter="Semua" class="filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-600 text-white">Semua</button>
+                    <button data-filter="Umum" class="filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Umum</button>
+                    <button data-filter="Kerja" class="filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Kerja</button>
+                    <button data-filter="Idea" class="filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Idea</button>
+                    <button data-filter="Penting" class="filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Penting</button>
+                </div>
+                <div id="notesList" class="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+
+        <!-- Lajur Kanan: Editor Nota -->
+        <section class="lg:col-span-7 flex flex-col">
+            <div class="glass rounded-3xl p-5 shadow-xl flex flex-col gap-4 flex-1 min-h-[480px]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="editorModeLabel" class="font-display font-bold text-sm text-indigo-600 dark:text-indigo-400">Nota Baharu</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="wordStats" class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">0 perkataan · 0 aksara</span>
+                        <button id="cancelEditBtn" class="hidden text-xs font-semibold text-rose-500 hover:underline px-2 py-1">Batal Sunting</button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Tag -->
+                <div class="flex flex-wrap gap-2" id="tagSelector">
+                    <button type="button" data-tag="Umum" class="tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-600 text-white transition">Umum</button>
+                    <button type="button" data-tag="Kerja" class="tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Kerja</button>
+                    <button type="button" data-tag="Idea" class="tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Idea</button>
+                    <button type="button" data-tag="Penting" class="tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Penting</button>
+                </div>
+
+                <input id="noteTitle" type="text" placeholder="Tajuk nota anda..." class="w-full px-4 py-3 rounded-2xl bg-white/75 dark:bg-slate-900/75 border border-slate-300/60 dark:border-slate-700/60 outline-none focus:border-indigo-500 font-display font-bold text-lg transition">
+
+                <textarea id="noteContent" placeholder="Tulis idea gempak anda di sini... NotaBot & SparkBot akan bertindak balas bila anda menaip!" class="w-full flex-1 min-h-[260px] p-4 rounded-2xl bg-white/75 dark:bg-slate-900/75 border border-slate-300/60 dark:border-slate-700/60 outline-none focus:border-indigo-500 resize-none text-sm leading-relaxed transition"></textarea>
+
+                <div class="flex flex-wrap gap-2.5">
+                    <button id="saveBtn" class="flex-1 min-w-[160px] bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-display font-bold py-3 rounded-2xl shadow-lg shadow-indigo-500/25 active:scale-[0.99] transition">
+                        <span id="saveBtnText">Simpan Nota</span>
+                    </button>
+                    <button id="copyBtn" class="px-4 py-3 rounded-2xl glass font-semibold text-sm hover:border-indigo-500 active:scale-95 transition">Salin</button>
+                    <button id="clearBtn" class="px-4 py-3 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm hover:bg-rose-500/25 active:scale-95 transition">Kosongkan</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-2xl translate-y-20 opacity-0 pointer-events-none transition-all duration-300"></div>
+
+    <script>
+        // --- 1. Pembolehubah & State ---
+        const STORAGE_KEY = 'notaku_pro_3d_notes_v4';
+        const THEME_KEY = 'notaku_pro_theme';
+        let notes = [];
+        let editingId = null;
+        let selectedTag = 'Umum';
+        let activeFilter = 'Semua';
+        let soundEnabled = true;
+
+        // Muat nota secara selamat
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            notes = raw ? JSON.parse(raw) : [];
+        } catch (e) {
+            notes = [];
+        }
+
+        // Elemen DOM
+        const noteTitle = document.getElementById('noteTitle');
+        const noteContent = document.getElementById('noteContent');
+        const saveBtn = document.getElementById('saveBtn');
+        const saveBtnText = document.getElementById('saveBtnText');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const newNoteBtn = document.getElementById('newNoteBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const searchInput = document.getElementById('searchInput');
+        const notesList = document.getElementById('notesList');
+        const noteCountBadge = document.getElementById('noteCountBadge');
+        const editorModeLabel = document.getElementById('editorModeLabel');
+        const wordStats = document.getElementById('wordStats');
+        const mascotSpeech = document.getElementById('mascotSpeech');
+        const botMoodLabel = document.getElementById('botMoodLabel');
+        const toastEl = document.getElementById('toast');
+        const themeBtn = document.getElementById('themeBtn');
+        const soundBtn = document.getElementById('soundBtn');
+        const installBtn = document.getElementById('installBtn');
+
+        // --- 2. Bunyi (Tone.js) ---
+        let synth = null;
+        function playTone(freq = 'C5', dur = '16n') {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) synth = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.01, decay: 0.08, sustain: 0.05, release: 0.1 } }).toDestination();
+                synth.triggerAttackRelease(freq, dur);
+            } catch (e) { /* Abaikan jika disekat pelayar */ }
+        }
+
+        // --- 3. Toast & Reaksi Bot ---
+        let toastTimer = null;
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.add('translate-y-20', 'opacity-0'), 2400);
+        }
+
+        let botMood = 'idle';
+        let typingEnergy = 0;
+        let jumpEnergy = 0;
+        let moodTimer = null;
+        function setBotMood(mood, label, speech, duration = 2600) {
+            botMood = mood;
+            botMoodLabel.textContent = label;
+            if (speech) mascotSpeech.textContent = speech;
+            clearTimeout(moodTimer);
+            if (duration > 0) {
+                moodTimer = setTimeout(() => {
+                    botMood = 'idle';
+                    botMoodLabel.textContent = 'Sedia';
+                }, duration);
+            }
+        }
+
+        // --- 4. Duo Robot 3D (Three.js) ---
+        let spawnSparks = () => {};
+        (function initRobots() {
+            const wrap = document.getElementById('robotCanvasWrap');
+            const canvas = document.getElementById('robotCanvas');
+            if (typeof THREE === 'undefined' || !wrap || !canvas) {
+                mascotSpeech.textContent = 'Mode ringan aktif (WebGL/Three.js tiada sambungan). Semua fungsi nota tetap laju!';
+                return;
+            }
+            try {
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+                camera.position.set(0, 0.4, 5.2);
+
+                const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+                renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                // Pencahayaan
+                scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+                const dirLight = new THREE.DirectionalLight(0xa5b4fc, 1.4);
+                dirLight.position.set(4, 6, 5);
+                scene.add(dirLight);
+                const pinkLight = new THREE.PointLight(0xf472b6, 1.2, 12);
+                pinkLight.position.set(-3, 2, 2);
+                scene.add(pinkLight);
+
+                // --- Robot 1: NotaBot ---
+                const bot = new THREE.Group();
+                scene.add(bot);
+
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.15, 1.05, 0.95),
+                    new THREE.MeshStandardMaterial({ color: 0x6366f1, metalness: 0.45, roughness: 0.25 })
+                );
+                bot.add(body);
+
+                const visor = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.95, 0.42, 0.12),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.1 })
+                );
+                visor.position.set(0, 0.12, 0.48);
+                bot.add(visor);
+
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), eyeMat);
+                eyeL.position.set(-0.22, 0.12, 0.55);
+                const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), eyeMat);
+                eyeR.position.set(0.22, 0.12, 0.55);
+                bot.add(eyeL, eyeR);
+
+                const antStem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.035, 0.035, 0.45, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8 })
+                );
+                antStem.position.set(0, 0.72, 0);
+                const antBulbMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+                const antBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), antBulbMat);
+                antBulb.position.set(0, 0.96, 0);
+                bot.add(antStem, antBulb);
+
+                const armGeo = new THREE.BoxGeometry(0.22, 0.6, 0.22);
+                const armMat = new THREE.MeshStandardMaterial({ color: 0x818cf8, metalness: 0.5, roughness: 0.3 });
+                const armL = new THREE.Mesh(armGeo, armMat);
+                armL.position.set(-0.74, -0.05, 0);
+                const armR = new THREE.Mesh(armGeo, armMat);
+                armR.position.set(0.74, -0.05, 0);
+                bot.add(armL, armR);
+
+                // Gelang Orbit Neon
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.6 });
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.038, 16, 64), ringMat);
+                ring.rotation.x = Math.PI / 2.2;
+                ring.position.y = -0.15;
+                scene.add(ring);
+
+                const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.45 });
+                const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.022, 12, 64), ring2Mat);
+                ring2.rotation.x = -Math.PI / 2.6;
+                ring2.position.y = -0.15;
+                scene.add(ring2);
+
+                // --- Robot 2: SparkBot ---
+                const miniBot = new THREE.Group();
+                scene.add(miniBot);
+                const miniBody = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.42, 1),
+                    new THREE.MeshStandardMaterial({ color: 0xec4899, metalness: 0.55, roughness: 0.2 })
+                );
+                miniBot.add(miniBody);
+                const miniVisor = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.5, 0.22, 0.14),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.1 })
+                );
+                miniVisor.position.set(0, 0.03, 0.36);
+                miniBot.add(miniVisor);
+                const miniEyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+                const miniEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), miniEyeMat);
+                miniEyeL.position.set(-0.12, 0.03, 0.44);
+                const miniEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), miniEyeMat);
+                miniEyeR.position.set(0.12, 0.03, 0.44);
+                miniBot.add(miniEyeL, miniEyeR);
+                const wingGeo = new THREE.BoxGeometry(0.12, 0.36, 0.12);
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.2 });
+                const miniWingL = new THREE.Mesh(wingGeo, wingMat);
+                miniWingL.position.set(-0.48, 0, 0);
+                const miniWingR = new THREE.Mesh(wingGeo, wingMat);
+                miniWingR.position.set(0.48, 0, 0);
+                miniBot.add(miniWingL, miniWingR);
+
+                // Percikan Cahaya (Sparks)
+                const sparks = [];
+                const sparkGeo = new THREE.OctahedronGeometry(0.08, 0);
+                const sparkColors = [0x38bdf8, 0xf472b6, 0xfacc15, 0x34d399, 0xa78bfa];
+                spawnSparks = function (count = 8) {
+                    for (let i = 0; i < count; i++) {
+                        const mat = new THREE.MeshBasicMaterial({
+                            color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+                            transparent: true,
+                            opacity: 1
+                        });
+                        const mesh = new THREE.Mesh(sparkGeo, mat);
+                        mesh.position.set((Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6);
+                        scene.add(mesh);
+                        sparks.push({
+                            mesh,
+                            vx: (Math.random() - 0.5) * 0.09,
+                            vy: 0.04 + Math.random() * 0.08,
+                            vz: (Math.random() - 0.5) * 0.09,
+                            life: 1
+                        });
+                    }
+                };
+
+                // Pergerakan ikut kursor & klik
+                let mouseX = 0, mouseY = 0;
+                window.addEventListener('pointermove', (e) => {
+                    mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+                    mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+                });
+
+                wrap.addEventListener('click', () => {
+                    jumpEnergy = 1;
+                    spawnSparks(18);
+                    playTone('G5', '16n');
+                    setBotMood('happy', 'Turbo!', 'Wohoo! NotaBot & SparkBot sedia bantu anda berkarya!');
+                });
+
+                window.addEventListener('resize', () => {
+                    if (!wrap.clientWidth || !wrap.clientHeight) return;
+                    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+                });
+
+                const clock = new THREE.Clock();
+                function animate() {
+                    requestAnimationFrame(animate);
+                    const t = clock.getElapsedTime();
+                    typingEnergy = Math.max(0, typingEnergy - 0.025);
+                    jumpEnergy = Math.max(0, jumpEnergy - 0.04);
+                    const jump = Math.sin(jumpEnergy * Math.PI) * 0.65;
+
+                    bot.position.x = Math.sin(t * 0.9) * 0.32 + mouseX * 0.28;
+                    bot.position.y = Math.sin(t * 2.2) * 0.14 + jump;
+                    bot.rotation.y = mouseX * 0.45 + Math.sin(t * 0.8) * 0.12;
+                    bot.rotation.x = -mouseY * 0.22;
+                    bot.rotation.z = -Math.cos(t * 0.9) * 0.08;
+
+                    armL.rotation.x = Math.sin(t * 2.5 + typingEnergy * 8) * 0.45;
+                    armR.rotation.x = -Math.sin(t * 2.5 + typingEnergy * 8) * 0.45 - (botMood === 'happy' ? 1.1 : 0);
+
+                    if (botMood === 'typing') {
+                        eyeMat.color.setHex(0x34d399);
+                        antBulbMat.color.setHex(0x38bdf8);
+                        miniEyeMat.color.setHex(0x38bdf8);
+                    } else if (botMood === 'happy') {
+                        eyeMat.color.setHex(0xfacc15);
+                        antBulbMat.color.setHex(0x34d399);
+                        miniEyeMat.color.setHex(0x34d399);
+                    } else if (botMood === 'alert') {
+                        eyeMat.color.setHex(0xfb7185);
+                        antBulbMat.color.setHex(0xfb7185);
+                        miniEyeMat.color.setHex(0xfb7185);
+                    } else {
+                        eyeMat.color.setHex(0x38bdf8);
+                        antBulbMat.color.setHex(0xf472b6);
+                        miniEyeMat.color.setHex(0xfacc15);
+                    }
+
+                    ring.rotation.z += 0.015 + typingEnergy * 0.08;
+                    ring.rotation.y = Math.sin(t * 0.9) * 0.25;
+                    ring2.rotation.z -= 0.02 + typingEnergy * 0.1;
+                    ring2.rotation.x = -Math.PI / 2.6 + Math.cos(t * 1.1) * 0.18;
+
+                    const orbitSpeed = 1.6 + typingEnergy * 2.5 + (botMood === 'happy' ? 1.8 : 0);
+                    const orbitAngle = t * orbitSpeed;
+                    miniBot.position.x = Math.cos(orbitAngle) * 1.65;
+                    miniBot.position.z = Math.sin(orbitAngle) * 0.95;
+                    miniBot.position.y = Math.sin(t * 3.8) * 0.35 + 0.55 + jump * 0.5;
+                    miniBot.rotation.y = -orbitAngle + Math.PI / 2;
+                    miniWingL.rotation.x = Math.sin(t * 14) * 0.5;
+                    miniWingR.rotation.x = -Math.sin(t * 14) * 0.5;
+
+                    for (let i = sparks.length - 1; i >= 0; i--) {
+                        const s = sparks[i];
+                        s.mesh.position.x += s.vx;
+                        s.mesh.position.y += s.vy;
+                        s.mesh.position.z += s.vz;
+                        s.mesh.rotation.x += 0.15;
+                        s.life -= 0.03;
+                        s.mesh.material.opacity = Math.max(0, s.life);
+                        s.mesh.scale.setScalar(Math.max(0.01, s.life));
+                        if (s.life <= 0) {
+                            scene.remove(s.mesh);
+                            s.mesh.material.dispose();
+                            sparks.splice(i, 1);
+                        }
+                    }
+                    renderer.render(scene, camera);
+                }
+                animate();
+            } catch (err) {
+                console.warn('3D fallback:', err);
+            }
+        })();
+
+        // --- 5. Fungsi Pengurusan Nota ---
+        function saveToStorage() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(notes)); } catch (e) {}
+        }
+
+        function updateStats() {
+            const text = `${noteTitle.value} ${noteContent.value}`.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            wordStats.textContent = `${words} perkataan · ${noteContent.value.length} aksara`;
+        }
+
+        function setTagUI(tag) {
+            selectedTag = tag;
+            document.querySelectorAll('.tag-btn').forEach(btn => {
+                const active = btn.dataset.tag === tag;
+                btn.className = active
+                    ? 'tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-600 text-white transition'
+                    : 'tag-btn text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+            });
+        }
+
+        function resetEditor(focusTitle = true) {
+            editingId = null;
+            noteTitle.value = '';
+            noteContent.value = '';
+            setTagUI('Umum');
+            editorModeLabel.textContent = 'Nota Baharu';
+            saveBtnText.textContent = 'Simpan Nota';
+            cancelEditBtn.classList.add('hidden');
+            updateStats();
+            if (focusTitle) noteTitle.focus();
+        }
+
+        const tagColors = {
+            Umum: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+            Kerja: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+            Idea: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+            Penting: 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+        };
+
+        function renderNotes() {
+            const q = searchInput.value.trim().toLowerCase();
+            const filtered = notes
+                .filter(n => (activeFilter === 'Semua' || n.tag === activeFilter))
+                .filter(n => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
+                .sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt - a.updatedAt));
+
+            noteCountBadge.textContent = `${notes.length} Nota`;
+            notesList.innerHTML = '';
+
+            if (!filtered.length) {
+                notesList.innerHTML = `<div class="text-center py-8 text-xs text-slate-500 dark:text-slate-400">Tiada nota ditemui. Mula tulis nota pertama anda!</div>`;
+                return;
+            }
+
+            filtered.forEach(note => {
+                const card = document.createElement('div');
+                card.className = 'note-card p-3.5 rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-300/50 dark:border-slate-700/50 hover:border-indigo-500/60 transition flex flex-col gap-2';
+                const safeTitle = note.title.replace(/</g, '&lt;');
+                const safeContent = note.content.replace(/</g, '&lt;');
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${note.pinned ? '<span class="text-xs">📌</span>' : ''}
+                                <h3 class="font-display font-bold text-sm truncate">${safeTitle || 'Tanpa Tajuk'}</h3>
+                            </div>
+                            <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${tagColors[note.tag] || tagColors.Umum}">${note.tag}</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 whitespace-nowrap">${new Date(note.updatedAt).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short' })}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">${safeContent}</p>
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
+                        <button data-action="edit" data-id="${note.id}" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/25">Sunting</button>
+                        <button data-action="pin" data-id="${note.id}" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25">${note.pinned ? 'Nyahpin' : 'Pin'}</button>
+                        <button data-action="delete" data-id="${note.id}" class="ml-auto text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25">Padam</button>
+                    </div>
+                `;
+                notesList.appendChild(card);
+            });
+        }
+
+        // --- 6. Event Listeners ---
+        [noteTitle, noteContent].forEach(el => {
+            el.addEventListener('input', () => {
+                updateStats();
+                typingEnergy = 1;
+                if (Math.random() < 0.45) spawnSparks(4);
+                setBotMood('typing', 'Menulis...', 'Mantap bro! Teruskan menaip, kami suka idea ni!');
+            });
+        });
+
+        document.querySelectorAll('.tag-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setTagUI(btn.dataset.tag);
+                playTone('E5', '32n');
+            });
+        });
+
+        document.querySelectorAll('.filter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeFilter = btn.dataset.filter;
+                document.querySelectorAll('.filter-chip').forEach(b => {
+                    b.className = b === btn
+                        ? 'filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-600 text-white'
+                        : 'filter-chip text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+                });
+                renderNotes();
+            });
+        });
+
+        saveBtn.addEventListener('click', () => {
+            const title = noteTitle.value.trim();
+            const content = noteContent.value.trim();
+            if (!title && !content) {
+                setBotMood('alert', 'Kosong', 'Tulis tajuk atau isi nota dulu ya bro!');
+                showToast('Sila tulis sesuatu sebelum simpan.');
+                playTone('A3', '16n');
+                return;
+            }
+            if (editingId) {
+                const idx = notes.findIndex(n => n.id === editingId);
+                if (idx !== -1) {
+                    notes[idx] = { ...notes[idx], title, content, tag: selectedTag, updatedAt: Date.now() };
+                }
+                showToast('Nota berjaya dikemas kini!');
+                setBotMood('happy', 'Dikemas kini!', 'Siap! Nota anda telah dikemas kini dengan kemas.');
+            } else {
+                notes.unshift({ id: Date.now().toString(), title, content, tag: selectedTag, pinned: false, updatedAt: Date.now() });
+                showToast('Nota baharu disimpan!');
+                setBotMood('happy', 'Disimpan!', 'Padu! Nota baharu anda sudah selamat disimpan.');
+            }
+            saveToStorage();
+            renderNotes();
+            resetEditor(false);
+            spawnSparks(16);
+            jumpEnergy = 0.9;
+            playTone('C5', '16n');
+        });
+
+        newNoteBtn.addEventListener('click', () => {
+            resetEditor(true);
+            spawnSparks(10);
+            setBotMood('happy', 'Nota Baru', 'Jom tulis idea baharu yang gempak!');
+            showToast('Editor sedia untuk nota baharu.');
+            playTone('E5', '16n');
+        });
+
+        cancelEditBtn.addEventListener('click', () => resetEditor(true));
+        clearBtn.addEventListener('click', () => {
+            noteTitle.value = '';
+            noteContent.value = '';
+            updateStats();
+            setBotMood('alert', 'Dikosongkan', 'Ruangan editor sudah dikosongkan.');
+            playTone('D4', '16n');
+        });
+
+        copyBtn.addEventListener('click', async () => {
+            const text = `${noteTitle.value}\n\n${noteContent.value}`.trim();
+            if (!text) return showToast('Tiada teks untuk disalin.');
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Nota disalin ke papan keratan!');
+                playTone('G5', '32n');
+            } catch (e) { showToast('Gagal menyalin teks.'); }
+        });
+
+        exportBtn.addEventListener('click', () => {
+            if (!notes.length) return showToast('Tiada nota untuk dieksport.');
+            const out = notes.map(n => `[${n.tag}] ${n.title || 'Tanpa Tajuk'}\n${n.content}\n---`).join('\n\n');
+            const blob = new Blob([out], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'NotaKu-Pro-Eksport.txt';
+            a.click();
+            showToast('Semua nota dieksport ke .txt!');
+        });
+
+        notesList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const { action, id } = btn.dataset;
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+
+            if (action === 'edit') {
+                editingId = note.id;
+                noteTitle.value = note.title;
+                noteContent.value = note.content;
+                setTagUI(note.tag || 'Umum');
+                editorModeLabel.textContent = 'Menyunting Nota';
+                saveBtnText.textContent = 'Kemas Kini';
+                cancelEditBtn.classList.remove('hidden');
+                updateStats();
+                noteContent.focus();
+                setBotMood('typing', 'Sunting', 'Sedang menyunting nota pilihan anda.');
+            } else if (action === 'pin') {
+                note.pinned = !note.pinned;
+                saveToStorage();
+                renderNotes();
+                showToast(note.pinned ? 'Nota dipinkan!' : 'Pin dibuang.');
+                playTone('F5', '32n');
+            } else if (action === 'delete') {
+                notes = notes.filter(n => n.id !== id);
+                if (editingId === id) resetEditor(false);
+                saveToStorage();
+                renderNotes();
+                showToast('Nota dipadam.');
+                setBotMood('alert', 'Dipadam', 'Satu nota telah dipadam.');
+                playTone('G3', '16n');
+            }
+        });
+
+        searchInput.addEventListener('input', renderNotes);
+
+        // Pintasan papan kekunci Alt+N
+        window.addEventListener('keydown', (e) => {
+            if (e.altKey && e.key.toLowerCase() === 'n') {
+                e.preventDefault();
+                newNoteBtn.click();
+            }
+        });
+
+        // Tema & Bunyi
+        function applyTheme(dark) {
+            document.documentElement.classList.toggle('dark', dark);
+            themeBtn.textContent = dark ? '🌙' : '☀️';
+            try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {}
+        }
+        applyTheme((() => { try { return localStorage.getItem(THEME_KEY) !== 'light'; } catch (e) { return true; } })());
+        themeBtn.addEventListener('click', () => {
+            applyTheme(!document.documentElement.classList.contains('dark'));
+            playTone('A4', '32n');
+        });
+        soundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? 'Efek bunyi dihidupkan.' : 'Efek bunyi disenyapkan.');
+        });
+
+        // PWA Service Worker (selamat untuk HTTP/HTTPS sahaja)
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.classList.remove('hidden');
+        });
+        installBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            installBtn.classList.add('hidden');
+        });
+
+        // Mula
+        renderNotes();
+        updateStats();
+    </script>
+</body>
+</html>
